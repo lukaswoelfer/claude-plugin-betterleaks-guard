@@ -61,7 +61,7 @@ is_ignored() {
 if [ -n "$ignore_files" ] && is_ignored "$SCAN_PATH"; then
   # Pre-cleared by an ignore list: report the same shape betterleaks itself
   # uses for "no leaks found", without ever reading the file's contents.
-  echo "null"
+  echo '{"findings":[]}'
   exit 0
 fi
 
@@ -83,7 +83,7 @@ case "$OS" in
     fi
 
     exec sandbox-exec -f "$PROFILE_DIR/betterleaks.sb" \
-      "$BETTERLEAKS_BIN" dir --no-banner --redact -f json -r - "$SCAN_PATH" "$@"
+      "$BETTERLEAKS_BIN" filesystem --no-banner --no-color --log-level=error --redact -o - "$SCAN_PATH" "$@"
     ;;
 
   Linux)
@@ -99,7 +99,7 @@ case "$OS" in
       --unshare-net \
       --die-with-parent --new-session \
       --dev-bind / / \
-      -- "$BETTERLEAKS_BIN" dir --no-banner --redact -f json -r - "$SCAN_PATH" "$@"
+      -- "$BETTERLEAKS_BIN" filesystem --no-banner --no-color --log-level=error --redact -o - "$SCAN_PATH" "$@"
     ;;
 
   *)

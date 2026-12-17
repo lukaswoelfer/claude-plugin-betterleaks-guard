@@ -56,16 +56,16 @@ set -e
 
 stderr_output=$(cat "$stderr_file")
 
-# betterleaks itself only ever emits `null` (no leaks, exit 0) or a JSON
-# array of finding objects (leaks found, exit 1). Exit 1 can also come from
-# the wrapper/sandbox/toolchain failing before betterleaks ever ran (e.g. a
-# mise shim that can't resolve inside the sandbox) - that collides with
-# betterleaks' own "leaks found" exit code, so exit status alone can't tell
-# the two apart. Only trust "leaks found" when stdout is actually a
-# non-empty JSON array of findings; anything else is an infra failure, not
-# a confirmed secret.
+# betterleaks (2.x, `-o -`) prints a JSON report object
+# {"findings": [...], "scan": {...}} and exits 0 (no leaks) or 1 (leaks
+# found). Exit 1 can also come from the wrapper/sandbox/toolchain failing
+# before betterleaks ever ran (e.g. a mise shim that can't resolve inside the
+# sandbox) - that collides with betterleaks' own "leaks found" exit code, so
+# exit status alone can't tell the two apart. Only trust "leaks found" when
+# stdout actually holds a non-empty findings array; anything else is an
+# infra failure, not a confirmed secret.
 has_findings() {
-  printf '%s' "$1" | jq -e 'type == "array" and length > 0' >/dev/null 2>&1
+  printf '%s' "$1" | jq -e '(.findings | type) == "array" and (.findings | length) > 0' >/dev/null 2>&1
 }
 
 fail_reason() {
@@ -83,7 +83,7 @@ case "$status" in
     ;;
   1)
     if has_findings "$report"; then
-      findings=$(printf '%s' "$report" | jq -r '[.[] | "\(.RuleID) (line \(.StartLine))"] | join(", ")')
+      findings=$(printf '%s' "$report" | jq -r '[.findings[] | "\(.rule_id) (line \(.location.start_line))"] | join(", ")')
       deny "betterleaks found a likely secret in $file_path: $findings. Reading this file has been blocked; add it to .claude/betterleaks-ignore if this is a known-safe fixture."
     else
       deny "$(fail_reason "betterleaks-guard: the scan of $file_path did not complete (betterleaks-sandboxed.sh exited 1 without reporting findings), so this is NOT a confirmed secret. Failing closed as a precaution - reading is blocked only because the check itself could not run.")"
